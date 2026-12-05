@@ -105,10 +105,10 @@ function lookupRequest_(p) {
   const phoneIndex = headers.findIndex(isPhoneHeader_);
   const statusIndex = headers.indexOf("status");
   const dateIndex = headers.indexOf("created_at");
-  const code = String(p.requestCode || "").trim(), phone = normalizeDigits_(p.phone || "");
+  const code = String(p.requestCode || "").trim(), phone = normalizePhone_(p.phone || "");
   if (!code || !phone) throw new Error("LOOKUP_FIELDS_REQUIRED");
   for (let i = 1; i < values.length; i++) {
-    if (values[i][codeIndex] === code && normalizeDigits_(values[i][phoneIndex]) === phone) {
+    if (values[i][codeIndex] === code && normalizePhone_(values[i][phoneIndex]) === phone) {
       return { ok: true, request: { requestCode: code, status: values[i][statusIndex], createdAt: values[i][dateIndex] } };
     }
   }
@@ -230,11 +230,11 @@ function isPublicField_(h) {
 }
 function isNameHeader_(h) {
   const value = String(h || "").replace(/\s+/g, " ").trim();
-  return ["الاسم الثلاثي واللقب", "الاسم الرباعي واللقب", "الاسم الكامل", "الاسم", "اسم مقدم الطلب", "اسم المواطن", "الاسم الرباعي"].indexOf(value) >= 0;
+  return ["الاسم الثلاثي واللقب", "الاسم الثلاثي", "الاسم الرباعي واللقب", "الاسم الرباعي", "الاسم الكامل", "اسم صاحب الطلب", "اسم المستفيد", "اسم مقدم الطلب", "اسم المواطن", "الاسم"].indexOf(value) >= 0;
 }
 function isPhoneHeader_(h) {
   const value = String(h || "").replace(/\s+/g, " ").trim();
-  return ["رقم الهاتف", "الهاتف", "الموبايل", "رقم الموبايل", "رقم الهاتف المحمول", "رقم التواصل"].indexOf(value) >= 0;
+  return ["رقم الهاتف", "الهاتف", "التلفون", "الموبايل", "رقم الموبايل", "رقم الهاتف المحمول", "رقم الهاتف النقال", "رقم التواصل", "رقم الاتصال"].indexOf(value) >= 0;
 }
 function normalizeDigits_(v) {
   return String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
