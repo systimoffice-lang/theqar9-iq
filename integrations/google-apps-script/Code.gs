@@ -262,20 +262,45 @@ function legacyShortages_() {
   const rows = sheet.getRange(2, 2, last - 1, 5).getDisplayValues();
   return { status: "success", items: rows.filter(r => r[4] && r[4] !== "—").map(r => ({ name: r[0], note: r[4] })) };
 }
-const CITIZEN_SHEET = "حسابات المواطنين";
-const CITIZEN_HEADERS = ["رقم الهاتف", "الاسم الكامل", "رقم الهوية", "المحافظة", "عنوان السكن", "password_salt", "password_hash", "الحالة", "تاريخ الإنشاء"];
+const CITIZEN_SHEET = "خطر المواطنين";
+const CITIZEN_HEADERS = ["الاسم", "اسم الام", "رقم الهاتف", "العنوان", "المهنه", "التحصيل الدراسي", "الرمز", "ملاحضات", "_code_salt", "_code_hash", "_status", "_created_at"];
 
 function citizenSheet_() {
   const ss = getSpreadsheet_();
   let sheet = ss.getSheetByName(CITIZEN_SHEET);
-  if (!sheet) {
-    sheet = ss.insertSheet(CITIZEN_SHEET);
+  if (!sheet) sheet = ss.insertSheet(CITIZEN_SHEET);
+  if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, CITIZEN_HEADERS.length).setValues([CITIZEN_HEADERS]);
+  } else {
+    const existing = readHeaders_(sheet);
+    const missing = CITIZEN_HEADERS.filter(h => existing.indexOf(h) < 0);
+    if (missing.length) sheet.getRange(1, existing.length + 1, 1, missing.length).setValues([missing]);
   }
+  // Keep internal authentication columns out of the normal sheet view.
+  const headers = readHeaders_(sheet);
+  ["_code_salt", "_code_hash", "_status", "_created_at"].forEach(name => {
+    const index = headers.indexOf(name);
+    if (index >= 0) {
+      try { sheet.hideColumns(index + 1); } catch (e) {}
+    }
+  });
   return sheet;
 }
+function citizenHeaderIndex_(headers, name) {
+  const aliases = {
+    "الاسم": ["الاسم", "اسم المواطن", "الاسم الكامل"],
+    "اسم الام": ["اسم الام", "اسم الأم"],
+    "رقم الهاتف": ["رقم الهاتف", "الهاتف", "الموبايل"],
+    "العنوان": ["العنوان", "عنوان السكن"],
+    "المهنه": ["المهنه", "المهنة"],
+    "التحصيل الدراسي": ["التحصيل الدراسي", "الشهادة", "المستوى الدراسي"],
+    "ملاحضات": ["ملاحضات", "ملاحظات", "ملاحظة"]
+  };
+  const choices = aliases[name] || [name];
+  return headers.findIndex(h => choices.indexOf(String(h || "").trim()) >= 0);
+}
 function normalizePhone_(value) {
-  return normalizeDigits_(value).replace(/[\s()+-]/g, "");
+  return normalizeDigits_(value).replace(/[\\s()+-]/g, "");
 }
 function passwordHash_(salt, password) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ":" + password, Utilities.Charset.UTF_8);
@@ -283,18 +308,28 @@ function passwordHash_(salt, password) {
 }
 function createCitizen_(p) {
   const phone = normalizePhone_(p.phone), name = String(p.fullName || "").trim();
-  const password = String(p.password || "");
-  if (!/^\+?\d{8,15}$/.test(phone) || !name || password.length < 8) throw new Error("INVALID_CITIZEN_DATA");
+  const code = String(p.code || p.password || "");
+  if (!/^\\+?\\d{8,15}$/.test(phone) || !name || code.length < 4 || code.length > 32)
+    throw new Error("INVALID_CITIZEN_DATA");
   const sheet = citizenSheet_(), values = sheet.getDataRange().getDisplayValues();
-  const headers = values[0], phoneIndex = headers.indexOf("رقم الهاتف");
+  const headers = values[0] || [], phoneIndex = citizenHeaderIndex_(headers, "رقم الهاتف");
   if (values.slice(1).some(row => normalizePhone_(row[phoneIndex]) === phone)) throw new Error("CITIZEN_PHONE_EXISTS");
   const salt = Utilities.getUuid() + Utilities.getUuid();
-  const row = headers.map(h => ({
-    "رقم الهاتف": phone, "الاسم الكامل": name, "رقم الهوية": String(p.nationalId || "").trim(),
-    "المحافظة": String(p.governorate || "").trim(), "عنوان السكن": String(p.address || "").trim(),
-    "password_salt": salt, "password_hash": passwordHash_(salt, password),
-    "الحالة": "فعال", "تاريخ الإنشاء": new Date()
-  }[h] || ""));
+  const row = headers.map(h => {
+    if (h === "_code_salt") return salt;
+    if (h === "_code_hash") return passwordHash_(salt, code);
+    if (h === "_status") return "فعال";
+    if (h === "_created_at") return new Date();
+    if (h === "الرمز") return "محمي";
+    if (h === "الاسم") return name;
+    if (citizenHeaderIndex_([h], "اسم الام") === 0) return String(p.motherName || "").trim();
+    if (citizenHeaderIndex_([h], "رقم الهاتف") === 0) return phone;
+    if (citizenHeaderIndex_([h], "العنوان") === 0) return String(p.address || "").trim();
+    if (citizenHeaderIndex_([h], "المهنه") === 0) return String(p.occupation || "").trim();
+    if (citizenHeaderIndex_([h], "التحصيل الدراسي") === 0) return String(p.education || "").trim();
+    if (citizenHeaderIndex_([h], "ملاحضات") === 0) return String(p.notes || "").trim();
+    return "";
+  });
   sheet.appendRow(row);
   return { ok: true, citizen: { phone: phone, fullName: name, status: "فعال" } };
 }
@@ -303,38 +338,45 @@ function listCitizens_() {
   if (!values.length) return { ok: true, citizens: [] };
   const headers = values[0];
   return { ok: true, citizens: values.slice(1).filter(r => r.some(Boolean)).map(r => ({
-    phone: r[headers.indexOf("رقم الهاتف")], fullName: r[headers.indexOf("الاسم الكامل")],
-    nationalId: r[headers.indexOf("رقم الهوية")], governorate: r[headers.indexOf("المحافظة")],
-    address: r[headers.indexOf("عنوان السكن")], status: r[headers.indexOf("الحالة")] || "فعال"
+    phone: r[citizenHeaderIndex_(headers, "رقم الهاتف")],
+    fullName: r[citizenHeaderIndex_(headers, "الاسم")],
+    motherName: r[citizenHeaderIndex_(headers, "اسم الام")],
+    address: r[citizenHeaderIndex_(headers, "العنوان")],
+    occupation: r[citizenHeaderIndex_(headers, "المهنه")],
+    education: r[citizenHeaderIndex_(headers, "التحصيل الدراسي")],
+    notes: r[citizenHeaderIndex_(headers, "ملاحضات")],
+    status: r[headers.indexOf("_status")] || "فعال"
   })) };
 }
 function updateCitizen_(p) {
   const phone = normalizePhone_(p.phone), sheet = citizenSheet_(), values = sheet.getDataRange().getDisplayValues();
-  const headers = values[0] || [], phoneIndex = headers.indexOf("رقم الهاتف");
+  const headers = values[0] || [], phoneIndex = citizenHeaderIndex_(headers, "رقم الهاتف");
   for (let i = 1; i < values.length; i++) {
     if (normalizePhone_(values[i][phoneIndex]) !== phone) continue;
-    if (p.status) sheet.getRange(i + 1, headers.indexOf("الحالة") + 1).setValue(String(p.status));
-    if (p.password) {
-      const password = String(p.password);
-      if (password.length < 8) throw new Error("PASSWORD_TOO_SHORT");
+    if (p.status) sheet.getRange(i + 1, headers.indexOf("_status") + 1).setValue(String(p.status));
+    if (p.code || p.password) {
+      const code = String(p.code || p.password);
+      if (code.length < 4 || code.length > 32) throw new Error("CODE_LENGTH_INVALID");
       const salt = Utilities.getUuid() + Utilities.getUuid();
-      sheet.getRange(i + 1, headers.indexOf("password_salt") + 1).setValue(salt);
-      sheet.getRange(i + 1, headers.indexOf("password_hash") + 1).setValue(passwordHash_(salt, password));
+      sheet.getRange(i + 1, headers.indexOf("_code_salt") + 1).setValue(salt);
+      sheet.getRange(i + 1, headers.indexOf("_code_hash") + 1).setValue(passwordHash_(salt, code));
+      sheet.getRange(i + 1, headers.indexOf("الرمز") + 1).setValue("محمي");
     }
     return { ok: true };
   }
   throw new Error("CITIZEN_NOT_FOUND");
 }
 function citizenLogin_(p) {
-  const phone = normalizePhone_(p.phone), password = String(p.password || "");
+  const phone = normalizePhone_(p.phone), code = String(p.code || p.password || "");
   const cache = CacheService.getScriptCache();
   const key = "citizen_attempts_" + Utilities.base64EncodeWebSafe(phone).slice(0, 70);
   if (cache.get("citizen_lock_" + key)) throw new Error("CITIZEN_LOGIN_TEMPORARILY_LOCKED");
   const values = citizenSheet_().getDataRange().getDisplayValues(), headers = values[0] || [];
-  const ix = name => headers.indexOf(name);
-  const row = values.slice(1).find(r => normalizePhone_(r[ix("رقم الهاتف")]) === phone);
-  const valid = row && row[ix("الحالة")] !== "موقوف" && row[ix("password_salt")] &&
-    passwordHash_(row[ix("password_salt")], password) === row[ix("password_hash")];
+  const phoneIndex = citizenHeaderIndex_(headers, "رقم الهاتف");
+  const row = values.slice(1).find(r => normalizePhone_(r[phoneIndex]) === phone);
+  const saltIndex = headers.indexOf("_code_salt"), hashIndex = headers.indexOf("_code_hash");
+  const valid = row && row[headers.indexOf("_status")] !== "موقوف" && row[saltIndex] &&
+    passwordHash_(row[saltIndex], code) === row[hashIndex];
   if (!valid) {
     const attempts = Number(cache.get(key) || "0") + 1;
     cache.put(key, String(attempts), 900);
@@ -344,15 +386,15 @@ function citizenLogin_(p) {
   cache.remove(key);
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
   cache.put("portal_citizen_" + token, phone, 21600);
-  return { ok: true, citizenToken: token, citizen: { phone: phone, fullName: row[ix("الاسم الكامل")] } };
+  return { ok: true, citizenToken: token, citizen: { phone: phone, fullName: row[citizenHeaderIndex_(headers, "الاسم")] } };
 }
 function citizenMe_(p) {
   const phone = CacheService.getScriptCache().get("portal_citizen_" + String(p.citizenToken || ""));
   if (!phone) throw new Error("CITIZEN_SESSION_EXPIRED");
   const values = citizenSheet_().getDataRange().getDisplayValues(), headers = values[0] || [];
-  const row = values.slice(1).find(r => normalizePhone_(r[headers.indexOf("رقم الهاتف")]) === phone);
-  if (!row || row[headers.indexOf("الحالة")] === "موقوف") throw new Error("CITIZEN_SESSION_EXPIRED");
-  return { ok: true, citizen: { phone: phone, fullName: row[headers.indexOf("الاسم الكامل")] } };
+  const row = values.slice(1).find(r => normalizePhone_(r[citizenHeaderIndex_(headers, "رقم الهاتف")]) === phone);
+  if (!row || row[headers.indexOf("_status")] === "موقوف") throw new Error("CITIZEN_SESSION_EXPIRED");
+  return { ok: true, citizen: { phone: phone, fullName: row[citizenHeaderIndex_(headers, "الاسم")] } };
 }
 function citizenRequests_(p) {
   const phone = CacheService.getScriptCache().get("portal_citizen_" + String(p.citizenToken || ""));
