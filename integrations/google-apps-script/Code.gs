@@ -228,10 +228,25 @@ function adminLogin_(p) {
   const username = props.getProperty("ADMIN_USERNAME");
   const password = props.getProperty("ADMIN_PASSWORD");
   if (!username || !password) throw new Error("ADMIN_CREDENTIALS_NOT_CONFIGURED");
-  if (String(p.username || "") !== username || String(p.password || "") !== password)
+
+  // Basic server-side throttling: lock an account key after repeated failures.
+  const cache = CacheService.getScriptCache();
+  const attemptKey = "portal_login_attempts_" + Utilities.base64EncodeWebSafe(String(p.username || "").toLowerCase()).slice(0, 80);
+  if (cache.get("portal_login_lock_" + attemptKey)) throw new Error("ADMIN_LOGIN_TEMPORARILY_LOCKED");
+  if (String(p.username || "") !== username || String(p.password || "") !== password) {
+    const attempts = Number(cache.get(attemptKey) || "0") + 1;
+    cache.put(attemptKey, String(attempts), 900);
+    if (attempts >= 5) {
+      cache.put("portal_login_lock_" + attemptKey, "1", 900);
+      cache.remove(attemptKey);
+    }
     throw new Error("ADMIN_LOGIN_FAILED");
+  }
+
+  cache.remove(attemptKey);
+  cache.remove("portal_login_lock_" + attemptKey);
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
-  CacheService.getScriptCache().put("portal_admin_" + token, "1", 21600);
+  cache.put("portal_admin_" + token, "1", 21600);
   return { ok: true, adminToken: token, expiresIn: 21600 };
 }
 function requireAdmin_(token) {
