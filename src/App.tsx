@@ -115,3 +115,5 @@ function ServiceCard({item,onClick}:{item:typeof services[number],onClick:()=>vo
 function NewsCard({item,onClick}:{item:NewsItem,onClick:()=>void}){return <button className="news-card" onClick={onClick}><div className="news-thumb">{item.image?<img src={item.image} alt=""/>:<div className="news-placeholder"><Newspaper size={35}/></div>}<span>خبر</span></div><div className="news-card-body"><small><CalendarDays size={13}/> {item.date}</small><h3>{item.title}</h3><p>{item.body}</p><b>اقرأ التفاصيل <ArrowLeft size={14}/></b></div></button>}
 function PageTitle({kicker,title,desc}:{kicker:string,title:string,desc:string}){return <div className="page-title"><span className="kicker">{kicker}</span><h1>{title}</h1><p>{desc}</p></div>}
 function Empty({text}:{text:string}){return <div className="empty-state"><ClipboardList size={32}/><p>{text}</p></div>}
+
+export default App
