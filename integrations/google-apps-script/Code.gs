@@ -275,7 +275,7 @@ function citizenSheet_() {
   return sheet;
 }
 function normalizePhone_(value) {
-  return normalizeDigits_(value).replace(/[\\s()+-]/g, "");
+  return normalizeDigits_(value).replace(/[\s()+-]/g, "");
 }
 function passwordHash_(salt, password) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + ":" + password, Utilities.Charset.UTF_8);
@@ -284,7 +284,7 @@ function passwordHash_(salt, password) {
 function createCitizen_(p) {
   const phone = normalizePhone_(p.phone), name = String(p.fullName || "").trim();
   const password = String(p.password || "");
-  if (!/^\\+?\\d{8,15}$/.test(phone) || !name || password.length < 8) throw new Error("INVALID_CITIZEN_DATA");
+  if (!/^\+?\d{8,15}$/.test(phone) || !name || password.length < 8) throw new Error("INVALID_CITIZEN_DATA");
   const sheet = citizenSheet_(), values = sheet.getDataRange().getDisplayValues();
   const headers = values[0], phoneIndex = headers.indexOf("رقم الهاتف");
   if (values.slice(1).some(row => normalizePhone_(row[phoneIndex]) === phone)) throw new Error("CITIZEN_PHONE_EXISTS");
