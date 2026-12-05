@@ -192,8 +192,14 @@ function ensureSystemHeaders_(sheet) {
 function isPublicField_(h) {
   return !!h && RESERVED_HEADERS.indexOf(h) < 0 && !/^ملاحظات? النواقص$/.test(h);
 }
-function isNameHeader_(h) { return ["الاسم الثلاثي واللقب", "الاسم الرباعي واللقب", "الاسم الكامل", "الاسم"].indexOf(h) >= 0; }
-function isPhoneHeader_(h) { return ["رقم الهاتف", "الهاتف", "الموبايل"].indexOf(h) >= 0; }
+function isNameHeader_(h) {
+  const value = String(h || "").replace(/\\s+/g, " ").trim();
+  return ["الاسم الثلاثي واللقب", "الاسم الرباعي واللقب", "الاسم الكامل", "الاسم", "اسم مقدم الطلب", "اسم المواطن", "الاسم الرباعي"].indexOf(value) >= 0;
+}
+function isPhoneHeader_(h) {
+  const value = String(h || "").replace(/\\s+/g, " ").trim();
+  return ["رقم الهاتف", "الهاتف", "الموبايل", "رقم الموبايل", "رقم الهاتف المحمول", "رقم التواصل"].indexOf(value) >= 0;
+}
 function normalizeDigits_(v) {
   return String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
 }
