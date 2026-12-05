@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpLeft, Bell, Building2, CalendarDays, CheckCircle2, ChevronDown, ClipboardList, FileText, Home, Image, LayoutDashboard, LogIn, Menu, Newspaper, Search, Send, Settings, ShieldCheck, Users, X, Plus, Trash2, Edit3, LogOut, ExternalLink, Phone, MapPin, Clock3, Sparkles } from 'lucide-react'
 import { PORTAL_CONFIG, isSupabaseConfigured } from './config/portal.config'
 import { supabase } from './lib/supabase'
@@ -33,10 +33,13 @@ function App(){
  const [newsTitle,setNewsTitle]=useState(''),[newsBody,setNewsBody]=useState(''),[newsImage,setNewsImage]=useState(''),[newsTicker,setNewsTicker]=useState(true)
  const [sectionTitle,setSectionTitle]=useState(''),[sectionDesc,setSectionDesc]=useState('')
  const [selectedNews,setSelectedNews]=useState<NewsItem|null>(null)
- const [form,setForm]=useState({name:'',phone:'',nationalId:'',details:''})
+ const [form,setForm]=useState({name:'',phone:'',nationalId:'',area:'',occupation:'',details:''})
+ const secretTap=useRef(0)
+ const handleSecretTap=()=>{const now=Date.now();if(now-secretTap.current>1600)secretTap.current=0;secretTap.current+=1;if(secretTap.current>=3){secretTap.current=0;setPage('admin');setNotice('تم فتح مدخل الإدارة الخاص. سجّل الدخول بحساب المدير المعتمد.')}}
  useEffect(()=>{localStorage.setItem('sq_news',JSON.stringify(news))},[news])
  useEffect(()=>{localStorage.setItem('sq_sections',JSON.stringify(sections))},[sections])
  useEffect(()=>{localStorage.setItem('sq_requests',JSON.stringify(requests))},[requests])
+ useEffect(()=>{if(!adminUser||!supabase)return;let active=true;supabase.from('portal_requests').select('request_code,full_name,phone,national_id,service_type,details,created_at,status').order('created_at',{ascending:false}).then(({data})=>{if(active&&data)setRequests(data.map(r=>({id:r.request_code,name:r.full_name,phone:r.phone,nationalId:r.national_id||'',service:r.service_type,details:r.details||'',date:r.created_at,status:r.status}))) });return()=>{active=false}},[adminUser])
  const ticker=useMemo(()=>news.filter(n=>n.ticker),[news])
  const setPage=(p:string)=>{setTab(p);setMobileOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
  const openForm=(id:string)=>{setFormService(id);setFormOpen(true);setNotice('')}
@@ -44,15 +47,16 @@ function App(){
   e.preventDefault()
   const id=`${PORTAL_CONFIG.requestPrefix}-${Date.now().toString().slice(-8)}`
   const service=services.find(s=>s.id===formService)?.title||'طلب جديد'
-  const item:RequestItem={...form,id,service,date:new Date().toISOString(),status:'قيد المراجعة'}
+  const extraDetails=[form.area&&`المنطقة: ${form.area}`,form.occupation&&`المهنة: ${form.occupation}`,form.details&&`التفاصيل: ${form.details}`].filter(Boolean).join('\n')
+  const item:RequestItem={...form,details:extraDetails,id,service,date:new Date().toISOString(),status:'قيد المراجعة'}
   if(supabase){
-   const {error}=await supabase.from('portal_requests').insert({request_code:id,full_name:form.name,phone:form.phone,national_id:form.nationalId,service_type:formService,details:form.details,status:'قيد المراجعة'})
+   const {error}=await supabase.from('portal_requests').insert({request_code:id,full_name:form.name,phone:form.phone,national_id:form.nationalId,service_type:formService,details:extraDetails,status:'قيد المراجعة'})
    if(error){setNotice('تعذر إرسال الطلب إلى الخادم. تحقق من إعدادات قاعدة البيانات ثم أعد المحاولة.');return}
   } else if(PORTAL_CONFIG.googleAppsScriptUrl){
    try { const r=await fetch(PORTAL_CONFIG.googleAppsScriptUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({...item,action:'submit'})}); void r } catch { setNotice('تعذر الاتصال بخدمة استقبال الطلبات.');return }
   } else { setRequests(prev=>[item,...prev]) }
   setNotice(`تم استلام طلبك بنجاح. رقم الطلب: ${id}`)
-  setForm({name:'',phone:'',nationalId:'',details:''});setFormOpen(false)
+  setForm({name:'',phone:'',nationalId:'',area:'',occupation:'',details:''});setFormOpen(false)
  }
  const lookup=async()=>{
   setFound(null);if(!query.trim())return
@@ -62,8 +66,9 @@ function App(){
  const login=async(e:React.FormEvent)=>{
   e.preventDefault()
   if(!supabase){setNotice('فعّل Supabase أولاً ثم سجّل الدخول بحساب إداري أُنشئ من لوحة Supabase Auth.');return}
-  const {error}=await supabase.auth.signInWithPassword({email:adminEmail,password:adminPass})
+  const {data,error}=await supabase.auth.signInWithPassword({email:adminEmail,password:adminPass})
   if(error){setNotice('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');return}
+  if(data.user?.app_metadata?.role!=='admin'){await supabase.auth.signOut();setNotice('هذا الحساب لا يمتلك صلاحية إدارة البوابة.');return}
   setAdminUser(true);setAdminOpen(false);setPage('admin');setNotice('')
  }
  const logout=async()=>{await supabase?.auth.signOut();setAdminUser(false);setPage('home')}
@@ -78,13 +83,12 @@ function App(){
  return <div className="app-shell">
   <div className="topline"><div className="container topline-inner"><span><MapPin size={14}/> العراق · مجموعة المركز</span><span><Clock3 size={14}/> بوابتكم الإلكترونية الرسمية</span></div></div>
   <header className="header"><div className="container header-inner">
-   <button className="brand" onClick={()=>setPage('home')} aria-label="الرئيسية"><div className="brand-mark"><Building2 size={28}/></div><div><strong>{PORTAL_CONFIG.title}</strong><small>{PORTAL_CONFIG.subtitle}</small></div></button>
+   <button className="brand" onClick={()=>{setPage('home');handleSecretTap()}} aria-label="الرئيسية"><div className="brand-mark"><Building2 size={28}/></div><div><strong>{PORTAL_CONFIG.title}</strong><small>{PORTAL_CONFIG.subtitle}</small></div></button>
    <nav className={`nav ${mobileOpen?'nav-open':''}`}>
     <button className={tab==='home'?'active':''} onClick={()=>setPage('home')}><Home size={16}/> الرئيسية</button>
     <button className={tab==='services'?'active':''} onClick={()=>setPage('services')}><ClipboardList size={16}/> الخدمات</button>
     <button className={tab==='news'?'active':''} onClick={()=>setPage('news')}><Newspaper size={16}/> الأخبار</button>
     <button className={tab==='inquiry'?'active':''} onClick={()=>setPage('inquiry')}><Search size={16}/> الاستعلامات</button>
-    <button className="nav-admin" onClick={()=>adminUser?setPage('admin'):setAdminOpen(true)}><ShieldCheck size={16}/> الإدارة</button>
    </nav>
    <button className="mobile-toggle" onClick={()=>setMobileOpen(!mobileOpen)} aria-label="القائمة">{mobileOpen?<X/>:<Menu/>}</button>
   </div></header>
@@ -107,7 +111,7 @@ function App(){
   </div></div></>:<div className="lookup-card login-card"><div className="lookup-icon"><ShieldCheck/></div><h2>دخول الإدارة</h2><p className="muted">الدخول مخصص للمخولين بإدارة البوابة.</p><form onSubmit={login} className="login-form"><input type="email" required value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="البريد الإلكتروني الإداري"/><input type="password" required value={adminPass} onChange={e=>setAdminPass(e.target.value)} placeholder="كلمة المرور"/><button className="btn btn-primary" type="submit"><LogIn size={17}/> تسجيل الدخول</button></form></div>}</main>}
   <footer className="footer"><div className="container footer-main"><div className="footer-brand"><div className="brand-mark"><Building2/></div><div><b>حركة الصادقون</b><small>مجموعة المركز</small></div></div><p>بوابة إلكترونية للخدمات والتواصل ونشر الأخبار والإعلانات.</p><div className="footer-links"><button onClick={()=>setPage('home')}>الرئيسية</button><button onClick={()=>setPage('services')}>الخدمات</button><button onClick={()=>setPage('news')}>الأخبار</button><button onClick={()=>setPage('inquiry')}>الاستعلامات</button></div></div><div className="footer-bottom"><div className="container">© {new Date().getFullYear()} حركة الصادقون - مجموعة المركز. جميع الحقوق محفوظة.</div></div></footer>
   {notice&&<div className="toast"><CheckCircle2 size={18}/><span>{notice}</span><button onClick={()=>setNotice('')}><X size={16}/></button></div>}
-  {formOpen&&<div className="modal-backdrop" onClick={()=>setFormOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setFormOpen(false)}><X/></button><span className="kicker">استمارة إلكترونية</span><h2>{services.find(s=>s.id===formService)?.title}</h2><p className="muted">يرجى ملء الحقول بدقة. الحقول المشار إليها مطلوبة.</p><form onSubmit={submitRequest} className="request-form"><label>الاسم الكامل *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="الاسم الثلاثي"/></label><label>رقم الهاتف *<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="07xxxxxxxxx" inputMode="tel"/></label><label>رقم الهوية / البطاقة (اختياري)<input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})} placeholder="رقم الهوية"/></label><label>تفاصيل الطلب<textarea rows={3} value={form.details} onChange={e=>setForm({...form,details:e.target.value})} placeholder="اكتب تفاصيل إضافية إن وجدت"/></label><button className="btn btn-primary" type="submit"><Send size={17}/> إرسال الطلب</button></form></div></div>}
+  {formOpen&&<div className="modal-backdrop" onClick={()=>setFormOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setFormOpen(false)}><X/></button><span className="kicker">استمارة إلكترونية</span><h2>{services.find(s=>s.id===formService)?.title}</h2><p className="muted">يرجى ملء الحقول بدقة. الحقول المشار إليها مطلوبة.</p><form onSubmit={submitRequest} className="request-form"><label>الاسم الكامل *<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="الاسم الرباعي"/></label><label>رقم الهاتف *<input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="07xxxxxxxxx" inputMode="tel" pattern="[0-9+() -]{8,18}"/></label><label>المنطقة / محل السكن *<input required value={form.area} onChange={e=>setForm({...form,area:e.target.value})} placeholder="المحافظة، القضاء، المنطقة"/></label>{formService==='member'&&<label>رقم الهوية / البطاقة الوطنية *<input required value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})} placeholder="رقم الهوية"/></label>}{formService!=='member'&&<label>رقم الهوية / البطاقة (اختياري)<input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})} placeholder="رقم الهوية"/></label>}{formService!=='review'&&<label>المهنة / جهة العمل (اختياري)<input value={form.occupation} onChange={e=>setForm({...form,occupation:e.target.value})} placeholder="المهنة أو جهة العمل"/></label>}<label>{formService==='review'?'موضوع المراجعة والتفاصيل *':'ملاحظات إضافية (اختياري)'}<textarea rows={3} required={formService==='review'} value={form.details} onChange={e=>setForm({...form,details:e.target.value})} placeholder={formService==='review'?'اشرح موضوع المراجعة والطلب المطلوب':'اكتب أي معلومات إضافية تساعد في متابعة طلبك'}/></label><button className="btn btn-primary" type="submit"><Send size={17}/> إرسال الطلب</button></form></div></div>}
   {selectedNews&&<div className="modal-backdrop" onClick={()=>setSelectedNews(null)}><div className="modal news-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelectedNews(null)}><X/></button>{selectedNews.image&&<img className="news-modal-img" src={selectedNews.image} alt=""/>}<span className="kicker">خبر وإعلان</span><h2>{selectedNews.title}</h2><small className="muted"><CalendarDays size={14}/> {selectedNews.date}</small><p>{selectedNews.body}</p></div></div>}
  </div>
 }
