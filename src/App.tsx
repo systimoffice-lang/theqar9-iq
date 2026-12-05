@@ -15,20 +15,13 @@ const initialSections:Section[] = [
  {id:'s1',title:'عن مجموعة المركز',description:'منصة إلكترونية موحدة للتواصل وتنظيم الخدمات والأنشطة.',items:['التواصل المؤسسي','متابعة الطلبات','نشر الأخبار والإعلانات']},
  {id:'s2',title:'إرشادات المراجعين',description:'يرجى إدخال المعلومات بصورة دقيقة لضمان متابعة الطلب.',items:['تأكد من صحة رقم الهاتف','احتفظ برقم الطلب','تابع حالة الطلب من صفحة الاستعلام']}
 ]
-const initialServices:ServiceItem[] = [
- {id:'medical-assistance',title:'طلب مساعدة طبية',desc:'تقديم طلب دعم لعلاج أو عملية جراحية أو احتياج صحي.',icon:Plus},
- {id:'humanitarian-assistance',title:'طلب مساعدة إنسانية',desc:'تقديم طلب مساعدة للحالات الإنسانية والمعيشية.',icon:Users},
- {id:'livelihood-support',title:'طلب إعانة معيشية',desc:'تقديم طلب مساعدة معيشية أو دعم للعاطلين عن العمل.',icon:ClipboardList},
- {id:'citizen-profile',title:'عمل بروفايل المواطن',desc:'إنشاء ملف تعريفي للمواطن لتسهيل تنظيم بياناته وطلبات الخدمات ومتابعتها.',icon:Users},
- {id:'review',title:'طلبات المراجعة',desc:'تقديم طلب ومتابعة حالته إلكترونياً.',icon:FileText},
- {id:'inquiry',title:'استعلام عن طلب',desc:'معرفة آخر تحديث باستخدام رقم الطلب أو رقم الهاتف.',icon:Search}
-]
+const initialServices:ServiceItem[] = []
 const readStore = <T,>(key:string, fallback:T):T => { try { const v=localStorage.getItem(key); return v?JSON.parse(v) as T:fallback } catch { return fallback } }
 function App(){
  const [tab,setTab]=useState('home'), [mobileOpen,setMobileOpen]=useState(false)
  const [news,setNews]=useState<NewsItem[]>(()=>readStore('sq_news',initialNews))
  const [sections,setSections]=useState<Section[]>(()=>readStore('sq_sections',initialSections))
- const [services,setServices]=useState<ServiceItem[]>(()=>{const saved=readStore<any[]>('sq_services',[]);const merged=[...initialServices.filter(base=>!saved.some(item=>item.id===base.id)),...saved];return merged.map(item=>({...item,icon:initialServices.find(x=>x.id===item.id)?.icon||FileText}))})
+ const [services,setServices]=useState<ServiceItem[]>([])
  const [serviceTitle,setServiceTitle]=useState(''),[serviceDesc,setServiceDesc]=useState(''),[serviceSheet,setServiceSheet]=useState(''),[serviceFieldsText,setServiceFieldsText]=useState('')
  const [adminToken,setAdminToken]=useState(''),[formFields,setFormFields]=useState<PortalField[]>([]),[formValues,setFormValues]=useState<Record<string,string>>({}),[savingService,setSavingService]=useState(false)
  const [requests,setRequests]=useState<RequestItem[]>([])
@@ -46,8 +39,7 @@ function App(){
  const [consent,setConsent]=useState(false)
  useEffect(()=>{localStorage.setItem('sq_news',JSON.stringify(news))},[news])
  useEffect(()=>{localStorage.setItem('sq_sections',JSON.stringify(sections))},[sections])
- useEffect(()=>{localStorage.setItem('sq_services',JSON.stringify(services.map(({icon,...rest})=>rest)))},[services])
- useEffect(()=>{ void portalApi.services().then(result=>{const live=result.services||[];setServices(live.map(item=>({...initialServices.find(x=>x.id===item.id),id:item.id,title:item.title,desc:initialServices.find(x=>x.id===item.id)?.desc||'خدمة إلكترونية',icon:initialServices.find(x=>x.id===item.id)?.icon||FileText} as ServiceItem))) }).catch(()=>setNotice('تعذر تحميل قائمة الخدمات من Google Sheets.')) },[])
+  useEffect(()=>{ void portalApi.services().then(result=>{const live=result.services||[];setServices(live.map(item=>({id:item.id,title:item.title,desc:'خدمة إلكترونية',icon:FileText}))) }).catch(()=>setNotice('تعذر تحميل قائمة الخدمات من Google Sheets.')) },[])
  const loadRequests=async()=>{if(!adminToken)return;setLoadingRequests(true);try{const results=await Promise.allSettled(services.map(async service=>{const result=await portalApi.requests(adminToken,service.id);return (result.rows||[]).map((r:any)=>({id:r.requestCode||r.request_code||r['المعرف']||'',name:r.name||'',phone:r.phone||'',nationalId:'',service:service.title,serviceId:service.id,details:'',date:r.created_at||r.createdAt||'',status:r.status||'قيد المراجعة'}))}));const loaded=results.flatMap(r=>r.status==='fulfilled'?r.value:[]);const failed=results.map((r,i)=>r.status==='rejected'?services[i].title+': '+(r.reason instanceof Error?r.reason.message:String(r.reason)):null).filter(Boolean);setRequests(loaded.filter(r=>r.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))));if(failed.length)setNotice('تم تحميل الطلبات المتاحة، وتعذر تحميل بعض الخدمات: '+failed.join(' | '));else setNotice('تم تحديث طلبات الخدمات من Google Sheets.')}catch(error){setNotice('تعذر تحميل طلبات الخدمات: '+(error instanceof Error?error.message:'خطأ غير معروف'))}finally{setLoadingRequests(false)}};
  useEffect(()=>{if(adminUser&&adminToken&&services.length)void loadRequests()},[adminUser,adminToken,services]);
  const changeRequestStatus=async(id:string,status:string)=>{const item=requests.find(r=>r.id===id);if(!item?.serviceId)return;try{await portalApi.updateStatus(adminToken,item.serviceId,id,status);setRequests(prev=>prev.map(r=>r.id===id?{...r,status}:r));setNotice('تم تحديث حالة الطلب في Google Sheets.')}catch{setNotice('تعذر تحديث حالة الطلب.')}}
