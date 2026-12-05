@@ -8,7 +8,17 @@
  * request_code, created_at and status are appended when first used.
  */
 const DEFAULT_SERVICES = {
-  "livelihood-support": { sheet: "العاطلين", title: "طلب إعانة للعاطلين" }
+  "livelihood-support": { sheet: "العاطلين", title: "طلب إعانة معيشية" },
+  "medical-assistance": { sheet: "المساعدة الطبية", title: "طلب مساعدة طبية" },
+  "humanitarian-assistance": { sheet: "المساعدة الإنسانية", title: "طلب مساعدة إنسانية" },
+  "citizen-profile": { sheet: "بروفايل المواطن", title: "عمل بروفايل المواطن" },
+  "review": { sheet: "طلبات المراجعة", title: "طلبات المراجعة" }
+};
+const DEFAULT_SERVICE_FIELDS = {
+  "medical-assistance": ["الاسم الكامل", "رقم الهاتف", "عنوان السكن", "نوع المساعدة الطبية", "تفاصيل الطلب"],
+  "humanitarian-assistance": ["الاسم الكامل", "رقم الهاتف", "عنوان السكن", "نوع المساعدة المطلوبة", "تفاصيل الحالة"],
+  "citizen-profile": ["الاسم الكامل", "رقم الهاتف", "المحافظة", "القضاء والناحية", "عنوان السكن", "المهنة"],
+  "review": ["الاسم الكامل", "رقم الهاتف", "رقم الطلب السابق", "موضوع المراجعة", "تفاصيل الطلب"]
 };
 const SYSTEM_HEADERS = ["request_code", "created_at", "status"];
 const RESERVED_HEADERS = ["ت", "التسلسل", "المعرف", "request_code", "created_at", "status", "النقوصات", "الحالة"];
@@ -50,6 +60,7 @@ function doPost(e) {
 }
 
 function listServices_() {
+  ensureDefaultServiceSheets_();
   const services = getServices_();
   return { ok: true, services: Object.keys(services).map(slug => ({
     id: slug, title: services[slug].title, sheet: services[slug].sheet
@@ -153,6 +164,19 @@ function addService_(p) {
   services[slug] = { sheet: sheetName, title: title };
   PropertiesService.getScriptProperties().setProperty("SERVICES_JSON", JSON.stringify(services));
   return { ok: true, service: { id: slug, title: title, sheet: sheetName } };
+}
+
+function ensureDefaultServiceSheets_() {
+  const ss = getSpreadsheet_();
+  Object.keys(DEFAULT_SERVICE_FIELDS).forEach(slug => {
+    const config = DEFAULT_SERVICES[slug];
+    if (!ss.getSheetByName(config.sheet)) {
+      const sheet = ss.insertSheet(config.sheet);
+      const fields = DEFAULT_SERVICE_FIELDS[slug];
+      sheet.getRange(1, 1, 1, fields.length + SYSTEM_HEADERS.length)
+        .setValues([[...fields, ...SYSTEM_HEADERS]]);
+    }
+  });
 }
 
 function getServices_() {
