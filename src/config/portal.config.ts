@@ -3,10 +3,10 @@ export const PORTAL_CONFIG = {
   subtitle: 'البوابة الإلكترونية الرسمية',
   requestPrefix: 'SQ',
   googleAppsScriptUrl: '',
-  demoMode: true,
+  demoMode: false,
   supabase: {
-    url: '',
-    publishableKey: '',
+    url: 'https://zahnylphtewnbxtzbcwe.supabase.co',
+    publishableKey: 'sb_publishable_3DYyJoKdDnwG6rmlUnee0A_QVKmuEyq',
   },
 } as const
 
