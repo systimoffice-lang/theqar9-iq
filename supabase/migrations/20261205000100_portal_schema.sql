@@ -18,9 +18,9 @@ alter table public.portal_requests enable row level security;
 drop policy if exists "public can submit requests" on public.portal_requests;
 create policy "public can submit requests" on public.portal_requests for insert to anon, authenticated with check (true);
 drop policy if exists "authenticated admins can read requests" on public.portal_requests;
-create policy "authenticated admins can read requests" on public.portal_requests for select to authenticated using (auth.uid() is not null);
+create policy "authenticated admins can read requests" on public.portal_requests for select to authenticated using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 drop policy if exists "authenticated admins can update requests" on public.portal_requests;
-create policy "authenticated admins can update requests" on public.portal_requests for update to authenticated using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy "authenticated admins can update requests" on public.portal_requests for update to authenticated using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin') with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 create table if not exists public.portal_news (
   id uuid primary key default gen_random_uuid(),
@@ -36,7 +36,7 @@ alter table public.portal_news enable row level security;
 drop policy if exists "public can read published news" on public.portal_news;
 create policy "public can read published news" on public.portal_news for select to anon, authenticated using (is_published = true);
 drop policy if exists "authenticated admins manage news" on public.portal_news;
-create policy "authenticated admins manage news" on public.portal_news for all to authenticated using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy "authenticated admins manage news" on public.portal_news for all to authenticated using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin') with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
 create table if not exists public.portal_sections (
   id uuid primary key default gen_random_uuid(),
@@ -50,4 +50,4 @@ alter table public.portal_sections enable row level security;
 drop policy if exists "public can read visible sections" on public.portal_sections;
 create policy "public can read visible sections" on public.portal_sections for select to anon, authenticated using (is_visible = true);
 drop policy if exists "authenticated admins manage sections" on public.portal_sections;
-create policy "authenticated admins manage sections" on public.portal_sections for all to authenticated using (auth.uid() is not null) with check (auth.uid() is not null);
+create policy "authenticated admins manage sections" on public.portal_sections for all to authenticated using ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin') with check ((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
