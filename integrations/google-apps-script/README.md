@@ -27,6 +27,8 @@ The existing A:F data is preserved. On first use, the script appends three syste
    - `SERVICES_JSON` is optional. The script has a built-in default mapping for the existing `العاطلين` tab.
 4. Deploy → New deployment → Web app. Execute as the spreadsheet owner. Choose access appropriate for public submissions.
 5. Copy the new Web app URL ending in `/exec`. A code change in GitHub does not update an already deployed Apps Script deployment; this redeployment is required.
+6. In Cloudflare Pages → Settings → Variables and Secrets, add the encrypted environment variable `GOOGLE_APPS_SCRIPT_URL` with that `/exec` URL, then redeploy the Pages project. The repository includes a same-origin proxy at `/api/portal`; do not put the Apps Script URL or administrator credentials in frontend source code.
+7. Keep the administrator spreadsheet free of passwords while it is publicly accessible. The public sheet can be used only for non-secret configuration; store `ADMIN_USERNAME` and `ADMIN_PASSWORD` in Apps Script Script Properties.
 
 ## Adding services
 
