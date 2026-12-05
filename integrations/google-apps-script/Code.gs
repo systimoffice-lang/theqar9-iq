@@ -386,7 +386,7 @@ function citizenLogin_(p) {
   cache.remove(key);
   const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
   cache.put("portal_citizen_" + token, phone, 21600);
-  return { ok: true, citizenToken: token, citizen: { phone: phone, fullName: row[citizenHeaderIndex_(headers, "الاسم")] } };
+  return { ok: true, citizenToken: token, citizen: citizenPublicInfo_(row, headers, phone) };
 }
 function citizenMe_(p) {
   const phone = CacheService.getScriptCache().get("portal_citizen_" + String(p.citizenToken || ""));
@@ -394,7 +394,18 @@ function citizenMe_(p) {
   const values = citizenSheet_().getDataRange().getDisplayValues(), headers = values[0] || [];
   const row = values.slice(1).find(r => normalizePhone_(r[citizenHeaderIndex_(headers, "رقم الهاتف")]) === phone);
   if (!row || row[headers.indexOf("_status")] === "موقوف") throw new Error("CITIZEN_SESSION_EXPIRED");
-  return { ok: true, citizen: { phone: phone, fullName: row[citizenHeaderIndex_(headers, "الاسم")] } };
+  return { ok: true, citizen: citizenPublicInfo_(row, headers, phone) };
+}
+function citizenPublicInfo_(row, headers, phone) {
+  return {
+    phone: phone,
+    fullName: row[citizenHeaderIndex_(headers, "الاسم")] || "",
+    motherName: row[citizenHeaderIndex_(headers, "اسم الام")] || "",
+    address: row[citizenHeaderIndex_(headers, "العنوان")] || "",
+    occupation: row[citizenHeaderIndex_(headers, "المهنه")] || "",
+    education: row[citizenHeaderIndex_(headers, "التحصيل الدراسي")] || "",
+    notes: row[citizenHeaderIndex_(headers, "ملاحضات")] || ""
+  };
 }
 function citizenRequests_(p) {
   const phone = CacheService.getScriptCache().get("portal_citizen_" + String(p.citizenToken || ""));
