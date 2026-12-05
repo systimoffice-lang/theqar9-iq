@@ -35,6 +35,9 @@ function doPost(e) {
     const p = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     let result;
     if (p.action === "submitRequest") result = submitRequest_(p);
+    else if (p.action === "listServices") result = listServices_();
+    else if (p.action === "getFormSchema") result = getFormSchema_(p);
+    else if (p.action === "lookupRequest") result = lookupRequest_(p);
     else if (p.action === "adminLogin") result = adminLogin_(p);
     else if (p.action === "listRequests") { requireAdmin_(p.adminToken); result = listRequests_(p); }
     else if (p.action === "updateRequestStatus") { requireAdmin_(p.adminToken); result = updateRequestStatus_(p); }
