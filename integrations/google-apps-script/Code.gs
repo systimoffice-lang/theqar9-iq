@@ -46,6 +46,7 @@ function doPost(e) {
     else if (p.action === "citizenRequests") result = citizenRequests_(p);
     else if (p.action === "listRequests") { requireAdmin_(p.adminToken); result = listRequests_(p); }
     else if (p.action === "updateRequestStatus") { requireAdmin_(p.adminToken); result = updateRequestStatus_(p); }
+    else if (p.action === "inspectSheet") { requireAdmin_(p.adminToken); result = inspectSheet_(p); }
     else if (p.action === "addService") { requireAdmin_(p.adminToken); result = addService_(p); }
     // Old website payload compatibility.
     else if (!p.action || p.action === "submit") result = legacySubmit_(p);
@@ -57,13 +58,13 @@ function doPost(e) {
 function listServices_() {
   const services = getServices_();
   return { ok: true, services: Object.keys(services).map(slug => ({
-    id: slug, title: services[slug].title, sheet: services[slug].sheet
+    id: slug, title: services[slug].title, sheet: services[slug].sheet, spreadsheetId: services[slug].spreadsheetId || ""
   })) };
 }
 
 function getFormSchema_(p) {
   const service = getService_(p.service);
-  const sheet = getSheet_(service.sheet);
+  const sheet = getSheet_(service.sheet, service.spreadsheetId);
   const headers = readHeaders_(sheet);
   const fields = headers.filter(isPublicField_).map(h => ({
     name: h, key: h,
@@ -73,7 +74,7 @@ function getFormSchema_(p) {
 }
 
 function submitRequest_(p) {
-  const service = getService_(p.service), sheet = getSheet_(service.sheet);
+  const service = getService_(p.service), sheet = getSheet_(service.sheet, service.spreadsheetId);
   ensureSystemHeaders_(sheet);
   const headers = readHeaders_(sheet), supplied = p.fields || {};
   const nameHeader = headers.find(isNameHeader_);
@@ -115,7 +116,7 @@ function lookupRequest_(p) {
 }
 
 function listRequests_(p) {
-  const service = getService_(p.service), values = getSheet_(service.sheet).getDataRange().getDisplayValues();
+  const service = getService_(p.service), values = getSheet_(service.sheet, service.spreadsheetId).getDataRange().getDisplayValues();
   if (!values.length) return { ok: true, rows: [] };
   const headers = values.shift();
   return { ok: true, rows: values.map(r => {
@@ -142,22 +143,38 @@ function updateRequestStatus_(p) {
   return { ok: false, error: "REQUEST_NOT_FOUND" };
 }
 
+function spreadsheetIdFromUrl_(value) {
+  const url = String(value || "").trim();
+  const match = url.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  if (!match) throw new Error("INVALID_GOOGLE_SHEETS_URL");
+  return match[1];
+}
+function inspectSheet_(p) {
+  const spreadsheetId = spreadsheetIdFromUrl_(p.spreadsheetUrl);
+  const ss = SpreadsheetApp.openById(spreadsheetId);
+  const sheets = ss.getSheets().map(sheet => ({ name: sheet.getName(), headers: readHeaders_(sheet) }));
+  if (!sheets.length) throw new Error("SPREADSHEET_HAS_NO_SHEETS");
+  return { ok: true, spreadsheetTitle: ss.getName(), spreadsheetId: spreadsheetId, sheets: sheets };
+}
 function addService_(p) {
   const slug = String(p.service || "").trim(), title = String(p.title || "").trim();
-  const sheetName = String(p.sheet || title).trim();
-  const fields = Array.isArray(p.fields) ? p.fields.map(x => String(x).trim()).filter(Boolean) : [];
-  if (!/^[a-z0-9-]{3,50}$/.test(slug) || !title || !sheetName || !fields.length)
-    throw new Error("INVALID_SERVICE");
-  const ss = getSpreadsheet_();
-  let sheet = ss.getSheetByName(sheetName);
-  if (sheet) throw new Error("SHEET_ALREADY_EXISTS");
-  sheet = ss.insertSheet(sheetName);
-  sheet.getRange(1, 1, 1, fields.length + SYSTEM_HEADERS.length)
-    .setValues([[...fields, ...SYSTEM_HEADERS]]);
+  const spreadsheetId = spreadsheetIdFromUrl_(p.spreadsheetUrl);
+  const sheetName = String(p.sheet || "").trim();
+  if (!/^[a-z0-9-]{3,50}$/.test(slug) || !title || !sheetName) throw new Error("INVALID_SERVICE");
   const services = getServices_();
-  services[slug] = { sheet: sheetName, title: title };
+  if (services[slug]) throw new Error("SERVICE_ALREADY_EXISTS");
+  const ss = SpreadsheetApp.openById(spreadsheetId), sheet = ss.getSheetByName(sheetName);
+  if (!sheet) throw new Error("SHEET_NOT_FOUND");
+  const headers = readHeaders_(sheet);
+  const fields = headers.filter(isPublicField_);
+  if (!fields.length) throw new Error("SHEET_HEADERS_REQUIRED");
+  if (!headers.some(isNameHeader_) || !headers.some(isPhoneHeader_)) throw new Error("NAME_PHONE_HEADERS_REQUIRED");
+  const seen = {};
+  fields.forEach(h => { if (seen[h]) throw new Error("DUPLICATE_SHEET_HEADERS"); seen[h] = true; });
+  ensureSystemHeaders_(sheet);
+  services[slug] = { sheet: sheetName, spreadsheetId: spreadsheetId, title: title };
   PropertiesService.getScriptProperties().setProperty("SERVICES_JSON", JSON.stringify(services));
-  return { ok: true, service: { id: slug, title: title, sheet: sheetName } };
+  return { ok: true, service: { id: slug, title: title, sheet: sheetName, spreadsheetId: spreadsheetId } };
 }
 
 function ensureDefaultServiceSheets_() {
@@ -188,8 +205,9 @@ function getSpreadsheet_() {
   if (!id) throw new Error("SPREADSHEET_NOT_CONFIGURED");
   return SpreadsheetApp.openById(id);
 }
-function getSheet_(name) {
-  const sheet = getSpreadsheet_().getSheetByName(String(name));
+function getSheet_(name, spreadsheetId) {
+  const ss = spreadsheetId ? SpreadsheetApp.openById(String(spreadsheetId)) : getSpreadsheet_();
+  const sheet = ss.getSheetByName(String(name));
   if (!sheet) throw new Error("SHEET_NOT_FOUND");
   return sheet;
 }
@@ -400,7 +418,7 @@ function citizenRequests_(p) {
   if (!phone) throw new Error("CITIZEN_SESSION_EXPIRED");
   const services = getServices_(), requests = [];
   Object.keys(services).forEach(slug => {
-    const sheet = getSheet_(services[slug].sheet), values = sheet.getDataRange().getDisplayValues();
+    const sheet = getSheet_(services[slug].sheet, services[slug].spreadsheetId), values = sheet.getDataRange().getDisplayValues();
     if (!values.length) return;
     const headers = values[0], phoneIndex = headers.findIndex(isPhoneHeader_);
     if (phoneIndex < 0) return;
