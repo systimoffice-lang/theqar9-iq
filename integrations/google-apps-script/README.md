@@ -21,7 +21,9 @@ The existing A:F data is preserved. On first use, the script appends three syste
 2. Replace the old script with the complete contents of `Code.gs` from this folder and save.
 3. In Apps Script → Project Settings → Script Properties, add:
    - `SPREADSHEET_ID` = the spreadsheet ID above
-   - `ADMIN_TOKEN` = a long random private token. Do not put it in GitHub or public website source.
+   - `ADMIN_USERNAME` = `cen2026` (اسم مستخدم الإدارة).
+   - `ADMIN_PASSWORD` = `1122` (كلمة المرور المؤقتة التي اخترتها). تبقى داخل Script Properties في Google Apps Script فقط، ولا تُكتب في ملفات الموقع أو GitHub.
+   - لا تضف `ADMIN_TOKEN`؛ يصدر الخادم رمز جلسة مؤقتاً بعد نجاح تسجيل الدخول، وتنتهي صلاحيته بعد 6 ساعات.
    - `SERVICES_JSON` is optional. The script has a built-in default mapping for the existing `العاطلين` tab.
 4. Deploy → New deployment → Web app. Execute as the spreadsheet owner. Choose access appropriate for public submissions.
 5. Copy the new Web app URL ending in `/exec`. A code change in GitHub does not update an already deployed Apps Script deployment; this redeployment is required.
@@ -49,6 +51,7 @@ POST JSON:
 - GET `?action=getFormSchema&service=livelihood-support`
 - GET `?action=lookupRequest&service=livelihood-support&requestCode=...&phone=...`
 - POST `{"action":"submitRequest","service":"livelihood-support","fields":{...}}`
+- POST `{"action":"adminLogin","username":"...","password":"..."}` — returns a temporary admin session token after successful verification.
 - POST `{"action":"listRequests","service":"livelihood-support","adminToken":"..."}`
 - POST `{"action":"updateRequestStatus","service":"livelihood-support","requestCode":"...","status":"...","adminToken":"..."}`
 
@@ -56,7 +59,7 @@ The old `submit`, `check`, and `shortages` actions are retained for backward com
 
 ## Privacy
 
-Only column headers are used to construct form fields. Do not add political affiliation, loyalty, party support, or referral fields. Assistance decisions should be based on neutral need-based criteria. Admin endpoints require the private token. Never expose that token in browser code or public repository files.
+Only column headers are used to construct form fields. Do not add political affiliation, loyalty, party support, or referral fields. Assistance decisions should be based on neutral need-based criteria. Admin endpoints require a temporary session token issued by `adminLogin`; the username and password are stored only in Apps Script Script Properties. Never expose that token in browser code or public repository files.
 
 ## Important deployment note
 
