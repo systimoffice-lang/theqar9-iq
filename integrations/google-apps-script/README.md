@@ -15,10 +15,10 @@ This Apps Script backend is for neutral public-service and assistance requests.
 In Apps Script > Project Settings > Script Properties, add:
 
 - SPREADSHEET_ID = 1HIxoBKiAd85XDhxe6wPF8BMVZuJXVwb8CWCNB_UrnoU
-- SERVICES_JSON = {"general-assistance":{"sheet":"Sheet1","title":"طلب مساعدة عامة"}}
+- SERVICES_JSON = {"general-assistance":{"sheet":"ورقة ١","title":"طلب مساعدة عامة"}}
 - ADMIN_TOKEN = a long random secret kept private.
 
-Replace Sheet1 with the exact tab name shown at the bottom of the spreadsheet. The first row contains field labels. System columns are appended automatically.
+The configured tab name for the supplied spreadsheet is ورقة ١. Keep the first row as the field-label row. The first row contains field labels. System columns are appended automatically.
 
 ## Deploy
 Deploy > New deployment > Web app. Execute as the spreadsheet owner. Set access for the intended public submission flow, then copy the Web app URL into portal configuration.
