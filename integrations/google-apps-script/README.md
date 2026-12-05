@@ -1,35 +1,63 @@
-# Google Sheets integration
+# Google Sheets backend
 
-This Apps Script backend is for neutral public-service and assistance requests.
+This repository now contains a version 3 Apps Script backend for the portal. It supports multiple service tabs, reads public form fields from each tab's header row, writes requests to the matching tab, and supports lookup and protected admin actions.
 
-## Privacy and security
-- Spreadsheet ID and sheet names stay in Apps Script Script Properties.
-- Browser requests send a configured service slug, never an arbitrary spreadsheet ID.
-- Public schema exposes only: full name, phone, residence address, and request notes.
-- Mother's name, education, marital status, and political affiliation/support fields are not exposed by the public form.
-- Request lookup requires both request code and phone.
-- Admin list/status actions require ADMIN_TOKEN. Never put this token in the website bundle or GitHub.
-- Assistance decisions must be based on need and neutral criteria, not political affiliation, support, loyalty, or referrals.
+## Existing spreadsheet
 
-## Script Properties
-In Apps Script > Project Settings > Script Properties, add:
+Spreadsheet ID:
+`1HIxoBKiAd85XDhxe6wPF8BMVZuJXVwb8CWCNB_UrnoU`
 
-- SPREADSHEET_ID = 1HIxoBKiAd85XDhxe6wPF8BMVZuJXVwb8CWCNB_UrnoU
-- SERVICES_JSON = {"general-assistance":{"sheet":"ورقة ١","title":"طلب مساعدة عامة"}}
-- ADMIN_TOKEN = a long random secret kept private.
+The default service is already mapped in the script:
 
-The configured tab name for the supplied spreadsheet is ورقة ١. Keep the first row as the field-label row. The first row contains field labels. System columns are appended automatically.
+- Service slug: `livelihood-support`
+- Display title: `طلب إعانة للعاطلين`
+- Existing tab: `العاطلين`
 
-## Deploy
-Deploy > New deployment > Web app. Execute as the spreadsheet owner. Set access for the intended public submission flow, then copy the Web app URL into portal configuration.
+The existing A:F data is preserved. On first use, the script appends three system columns to the right: `request_code`, `created_at`, and `status`. Do not delete or reorder the original columns.
 
-## Actions
-GET ?action=health
-GET ?action=getFormSchema&service=general-assistance
-GET ?action=lookupRequest&service=general-assistance&requestCode=...&phone=...
-POST JSON: {"action":"submitRequest","service":"general-assistance","fields":{...}}
-POST JSON: {"action":"listRequests","service":"general-assistance","adminToken":"..."}
-POST JSON: {"action":"updateRequestStatus","service":"general-assistance","requestCode":"...","status":"...","adminToken":"..."}
+## Setup in Google Apps Script
 
-## Browser integration warning
-Google Apps Script web-app redirects and browser CORS behavior must be tested from the deployed Cloudflare site. Do not use fetch with mode=no-cors and then report success: an opaque response cannot confirm that a row was saved.
+1. Open the spreadsheet, then Extensions → Apps Script.
+2. Replace the old script with the complete contents of `Code.gs` from this folder and save.
+3. In Apps Script → Project Settings → Script Properties, add:
+   - `SPREADSHEET_ID` = the spreadsheet ID above
+   - `ADMIN_TOKEN` = a long random private token. Do not put it in GitHub or public website source.
+   - `SERVICES_JSON` is optional. The script has a built-in default mapping for the existing `العاطلين` tab.
+4. Deploy → New deployment → Web app. Execute as the spreadsheet owner. Choose access appropriate for public submissions.
+5. Copy the new Web app URL ending in `/exec`. A code change in GitHub does not update an already deployed Apps Script deployment; this redeployment is required.
+
+## Adding services
+
+The backend supports an authenticated `addService` action. It creates a new tab and uses the supplied field labels as row 1. The public form schema is then read from those column headers. Service slugs must contain lowercase English letters, digits, or hyphens.
+
+POST JSON:
+```json
+{
+  "action": "addService",
+  "service": "medical-assistance",
+  "title": "طلب مساعدة طبية",
+  "sheet": "المساعدة الطبية",
+  "fields": ["الاسم الثلاثي واللقب", "رقم الهاتف", "عنوان السكن", "تفاصيل الطلب"],
+  "adminToken": "PRIVATE_ADMIN_TOKEN"
+}
+```
+
+## API
+
+- GET `?action=health`
+- GET `?action=listServices`
+- GET `?action=getFormSchema&service=livelihood-support`
+- GET `?action=lookupRequest&service=livelihood-support&requestCode=...&phone=...`
+- POST `{"action":"submitRequest","service":"livelihood-support","fields":{...}}`
+- POST `{"action":"listRequests","service":"livelihood-support","adminToken":"..."}`
+- POST `{"action":"updateRequestStatus","service":"livelihood-support","requestCode":"...","status":"...","adminToken":"..."}`
+
+The old `submit`, `check`, and `shortages` actions are retained for backward compatibility with the previous website script.
+
+## Privacy
+
+Only column headers are used to construct form fields. Do not add political affiliation, loyalty, party support, or referral fields. Assistance decisions should be based on neutral need-based criteria. Admin endpoints require the private token. Never expose that token in browser code or public repository files.
+
+## Important deployment note
+
+The Apps Script code in GitHub is source code only. It must be copied into Apps Script and deployed as a new web-app version. The website does not become connected merely because this file was committed.
