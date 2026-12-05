@@ -7,19 +7,8 @@
  * Existing "العاطلين" sheet is preserved. Its original columns remain in place;
  * request_code, created_at and status are appended when first used.
  */
-const DEFAULT_SERVICES = {
-  "livelihood-support": { sheet: "العاطلين", title: "طلب إعانة معيشية" },
-  "medical-assistance": { sheet: "المساعدة الطبية", title: "طلب مساعدة طبية" },
-  "humanitarian-assistance": { sheet: "المساعدة الإنسانية", title: "طلب مساعدة إنسانية" },
-  "citizen-profile": { sheet: "بروفايل المواطن", title: "عمل بروفايل المواطن" },
-  "review": { sheet: "طلبات المراجعة", title: "طلبات المراجعة" }
-};
-const DEFAULT_SERVICE_FIELDS = {
-  "medical-assistance": ["الاسم الكامل", "رقم الهاتف", "عنوان السكن", "نوع المساعدة الطبية", "تفاصيل الطلب"],
-  "humanitarian-assistance": ["الاسم الكامل", "رقم الهاتف", "عنوان السكن", "نوع المساعدة المطلوبة", "تفاصيل الحالة"],
-  "citizen-profile": ["الاسم الكامل", "رقم الهاتف", "المحافظة", "القضاء والناحية", "عنوان السكن", "المهنة"],
-  "review": ["الاسم الكامل", "رقم الهاتف", "رقم الطلب السابق", "موضوع المراجعة", "تفاصيل الطلب"]
-};
+const DEFAULT_SERVICES = {};
+const DEFAULT_SERVICE_FIELDS = {};
 const SYSTEM_HEADERS = ["request_code", "created_at", "status"];
 const RESERVED_HEADERS = ["ت", "التسلسل", "المعرف", "request_code", "created_at", "status", "النقوصات", "الحالة"];
 
@@ -66,7 +55,6 @@ function doPost(e) {
 }
 
 function listServices_() {
-  ensureDefaultServiceSheets_();
   const services = getServices_();
   return { ok: true, services: Object.keys(services).map(slug => ({
     id: slug, title: services[slug].title, sheet: services[slug].sheet
