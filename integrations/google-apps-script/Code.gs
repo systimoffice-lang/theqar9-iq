@@ -98,7 +98,7 @@ function submitRequest_(p) {
 }
 
 function lookupRequest_(p) {
-  const service = getService_(p.service), sheet = getSheet_(service.sheet);
+  const service = getService_(p.service), sheet = getSheet_(service.sheet, service.spreadsheetId);
   ensureSystemHeaders_(sheet);
   const values = sheet.getDataRange().getDisplayValues(), headers = values[0] || [];
   const codeIndex = headers.indexOf("request_code");
@@ -130,7 +130,7 @@ function listRequests_(p) {
 }
 
 function updateRequestStatus_(p) {
-  const service = getService_(p.service), sheet = getSheet_(service.sheet);
+  const service = getService_(p.service), sheet = getSheet_(service.sheet, service.spreadsheetId);
   ensureSystemHeaders_(sheet);
   const values = sheet.getDataRange().getDisplayValues(), headers = values[0] || [];
   const codeIndex = headers.indexOf("request_code"), statusIndex = headers.indexOf("status");
@@ -240,7 +240,7 @@ function normalizeDigits_(v) {
   return String(v || "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
 }
 function legacySubmit_(p) {
-  const service = getService_("livelihood-support"), sheet = getSheet_(service.sheet);
+  const service = getService_("livelihood-support"), sheet = getSheet_(service.sheet, service.spreadsheetId);
   const name = String(p.fullName || "").trim();
   if (!name) throw new Error("missing_name");
   const headers = readHeaders_(sheet);
