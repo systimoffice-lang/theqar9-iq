@@ -1,7 +1,7 @@
 /**
  * Google Sheets backend for the portal.
  * Script Properties:
- * SPREADSHEET_ID, ADMIN_TOKEN
+ * SPREADSHEET_ID, ADMIN_USERNAME, ADMIN_PASSWORD
  * SERVICES_JSON (optional JSON object keyed by slug)
  *
  * Existing "العاطلين" sheet is preserved. Its original columns remain in place;
@@ -35,6 +35,7 @@ function doPost(e) {
     const p = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     let result;
     if (p.action === "submitRequest") result = submitRequest_(p);
+    else if (p.action === "adminLogin") result = adminLogin_(p);
     else if (p.action === "listRequests") { requireAdmin_(p.adminToken); result = listRequests_(p); }
     else if (p.action === "updateRequestStatus") { requireAdmin_(p.adminToken); result = updateRequestStatus_(p); }
     else if (p.action === "addService") { requireAdmin_(p.adminToken); result = addService_(p); }
@@ -222,9 +223,20 @@ function legacyShortages_() {
   const rows = sheet.getRange(2, 2, last - 1, 5).getDisplayValues();
   return { status: "success", items: rows.filter(r => r[4] && r[4] !== "—").map(r => ({ name: r[0], note: r[4] })) };
 }
+function adminLogin_(p) {
+  const props = PropertiesService.getScriptProperties();
+  const username = props.getProperty("ADMIN_USERNAME");
+  const password = props.getProperty("ADMIN_PASSWORD");
+  if (!username || !password) throw new Error("ADMIN_CREDENTIALS_NOT_CONFIGURED");
+  if (String(p.username || "") !== username || String(p.password || "") !== password)
+    throw new Error("ADMIN_LOGIN_FAILED");
+  const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, "");
+  CacheService.getScriptCache().put("portal_admin_" + token, "1", 21600);
+  return { ok: true, adminToken: token, expiresIn: 21600 };
+}
 function requireAdmin_(token) {
-  const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_TOKEN");
-  if (!expected || !token || String(token) !== expected) throw new Error("ADMIN_UNAUTHORIZED");
+  if (!token || CacheService.getScriptCache().get("portal_admin_" + String(token)) !== "1")
+    throw new Error("ADMIN_UNAUTHORIZED");
 }
 function safeError_(err) { return String(err && err.message || err).replace(/[\r\n]/g, " ").slice(0, 160); }
 function output_(data, callback) {
