@@ -67,7 +67,7 @@ function App(){
  const login=async(e:React.FormEvent)=>{
   e.preventDefault()
   try{const result=await portalApi.login(adminEmail.trim(),adminPass);setAdminToken(result.adminToken);setAdminUser(true);setPage('admin');setNotice('تم تسجيل الدخول بنجاح.')}
-  catch{setNotice('تعذر تسجيل الدخول. تحقق من اسم المستخدم وكلمة المرور وإعدادات المدير.')}
+  catch(error){const reason=error instanceof Error?error.message:'UNKNOWN_LOGIN_ERROR';const messages:Record<string,string>={ADMIN_LOGIN_FAILED:'اسم المستخدم أو كلمة المرور غير مطابقين للقيم المحفوظة في إعدادات Apps Script.',ADMIN_LOGIN_TEMPORARILY_LOCKED:'تم إيقاف المحاولات مؤقتاً بسبب محاولات فاشلة. انتظر 15 دقيقة ثم أعد المحاولة.',ADMIN_CREDENTIALS_NOT_CONFIGURED:'بيانات المدير غير مضبوطة في Script Properties بمشروع Apps Script المستخدم للنشر.',UPSTREAM_UNAVAILABLE:'تعذر الاتصال بخدمة Google Apps Script. تحقق من رابط النشر وإمكانية الوصول.'};setNotice(messages[reason]||('فشل تسجيل الدخول: '+reason))}
  }
  const logout=()=>{setAdminToken('');setAdminUser(false);setAdminPass('');setPage('home')}
  const saveNews=()=>{
