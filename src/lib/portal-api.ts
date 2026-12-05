@@ -20,9 +20,9 @@ export const portalApi = {
   requests: (adminToken:string,service:string) => call<{ok:boolean;rows:any[]}>({action:'listRequests',adminToken,service}),
   updateStatus: (adminToken:string,service:string,requestCode:string,status:string) => call<{ok:boolean}>({action:'updateRequestStatus',adminToken,service,requestCode,status}),
   addService: (adminToken:string,service:string,title:string,sheet:string,fields:string[]) => call<{ok:boolean;service:PortalService}>({action:'addService',adminToken,service,title,sheet,fields}),
-  createCitizen: (adminToken:string,data:{phone:string;fullName:string;password:string;nationalId?:string;governorate?:string;address?:string}) => call<{ok:boolean;citizen:{phone:string;fullName:string;status:string}}>({action:'createCitizen',adminToken,...data}),
-  citizens: (adminToken:string) => call<{ok:boolean;citizens:Array<{phone:string;fullName:string;nationalId:string;governorate:string;address:string;status:string}>}>({action:'listCitizens',adminToken}),
+  createCitizen: (adminToken:string,data:{phone:string;fullName:string;motherName?:string;address?:string;occupation?:string;education?:string;code:string;notes?:string}) => call<{ok:boolean;citizen:{phone:string;fullName:string;status:string}}>({action:'createCitizen',adminToken,...data}),
+  citizens: (adminToken:string) => call<{ok:boolean;citizens:Array<{phone:string;fullName:string;motherName:string;address:string;occupation:string;education:string;notes:string;status:string}>}>({action:'listCitizens',adminToken}),
   updateCitizen: (adminToken:string,phone:string,data:{password?:string;status?:string}) => call<{ok:boolean}>({action:'updateCitizen',adminToken,phone,...data}),
-  citizenLogin: (phone:string,password:string) => call<{ok:boolean;citizenToken:string;citizen:{phone:string;fullName:string}}>({action:'citizenLogin',phone,password}),
+  citizenLogin: (phone:string,code:string) => call<{ok:boolean;citizenToken:string;citizen:{phone:string;fullName:string}}>({action:'citizenLogin',phone,code}),
   citizenRequests: (citizenToken:string) => call<{ok:boolean;requests:Array<{requestCode:string;service:string;status:string;createdAt:string}>}>({action:'citizenRequests',citizenToken}),
 }
