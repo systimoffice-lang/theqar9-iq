@@ -69,7 +69,7 @@ function App(){
   const {data,error}=await supabase.auth.signInWithPassword({email:adminEmail,password:adminPass})
   if(error){setNotice('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');return}
   if(data.user?.app_metadata?.role!=='admin'){await supabase.auth.signOut();setNotice('هذا الحساب لا يمتلك صلاحية إدارة البوابة.');return}
-  setAdminUser(true);setAdminOpen(false);setPage('admin');setNotice('')
+  setAdminUser(true);setPage('admin');setNotice('')
  }
  const logout=async()=>{await supabase?.auth.signOut();setAdminUser(false);setPage('home')}
  const saveNews=()=>{
