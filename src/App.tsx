@@ -5,7 +5,7 @@ import { portalApi, type PortalField } from './lib/portal-api'
 
 type NewsItem = { id:string; title:string; body:string; date:string; image:string; ticker:boolean }
 type Section = { id:string; title:string; description:string; items:string[] }
-type RequestItem = { id:string; name:string; phone:string; nationalId:string; service:string; details:string; date:string; status:string }
+type RequestItem = { id:string; name:string; phone:string; nationalId:string; service:string; serviceId?:string; details:string; date:string; status:string }
 type ServiceItem = { id:string; title:string; desc:string; icon: typeof Plus }
 const initialNews:NewsItem[] = [
  {id:'n1',title:'إطلاق البوابة الإلكترونية لمجموعة المركز',body:'من خلال هذه البوابة يمكن متابعة الأخبار والخدمات وتقديم الطلبات والاستعلام عنها بسهولة.',date:new Date().toISOString().slice(0,10),image:'',ticker:true},
@@ -45,9 +45,9 @@ function App(){
  useEffect(()=>{localStorage.setItem('sq_sections',JSON.stringify(sections))},[sections])
  useEffect(()=>{localStorage.setItem('sq_services',JSON.stringify(services.map(({icon,...rest})=>rest)))},[services])
  useEffect(()=>{ void portalApi.services().then(result=>{const live=result.services||[];setServices(live.map(item=>({...initialServices.find(x=>x.id===item.id),id:item.id,title:item.title,desc:initialServices.find(x=>x.id===item.id)?.desc||'خدمة إلكترونية',icon:initialServices.find(x=>x.id===item.id)?.icon||FileText} as ServiceItem))) }).catch(()=>setNotice('تعذر تحميل قائمة الخدمات من Google Sheets.')) },[])
- const loadRequests=async()=>{if(!adminToken)return;setLoadingRequests(true);try{const result=await portalApi.requests(adminToken,'livelihood-support');setRequests((result.rows||[]).map((r:any)=>({id:r.requestCode||r.request_code||r['المعرف']||'',name:r.name||'',phone:r.phone||'',nationalId:'',service:'طلب إعانة معيشية',details:'',date:r.created_at||r.createdAt||'',status:r.status||'قيد المراجعة'})))}catch{setNotice('تعذر تحميل الطلبات من Google Sheets.')}finally{setLoadingRequests(false)}};
- useEffect(()=>{if(adminUser&&adminToken)void loadRequests()},[adminUser,adminToken]);
- const changeRequestStatus=async(id:string,status:string)=>{try{await portalApi.updateStatus(adminToken,'livelihood-support',id,status);setRequests(prev=>prev.map(r=>r.id===id?{...r,status}:r));setNotice('تم تحديث حالة الطلب في Google Sheets.')}catch{setNotice('تعذر تحديث حالة الطلب.')}}
+ const loadRequests=async()=>{if(!adminToken)return;setLoadingRequests(true);try{const results=await Promise.all(services.map(async service=>{const result=await portalApi.requests(adminToken,service.id);return (result.rows||[]).map((r:any)=>({id:r.requestCode||r.request_code||r['المعرف']||'',name:r.name||'',phone:r.phone||'',nationalId:'',service:service.title,serviceId:service.id,details:'',date:r.created_at||r.createdAt||'',status:r.status||'قيد المراجعة'}))}));setRequests(results.flat().filter(r=>r.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))))}catch{setNotice('تعذر تحميل طلبات الخدمات من Google Sheets.')}finally{setLoadingRequests(false)}};
+ useEffect(()=>{if(adminUser&&adminToken&&services.length)void loadRequests()},[adminUser,adminToken,services]);
+ const changeRequestStatus=async(id:string,status:string)=>{const item=requests.find(r=>r.id===id);if(!item?.serviceId)return;try{await portalApi.updateStatus(adminToken,item.serviceId,id,status);setRequests(prev=>prev.map(r=>r.id===id?{...r,status}:r));setNotice('تم تحديث حالة الطلب في Google Sheets.')}catch{setNotice('تعذر تحديث حالة الطلب.')}}
  const ticker=useMemo(()=>news.filter(n=>n.ticker),[news])
  const setPage=(p:string)=>{setTab(p);setMobileOpen(false);window.scrollTo({top:0,behavior:'smooth'})}
  const openForm=async(id:string)=>{setFormService(id);setFormOpen(true);setFormFields([]);setFormValues({});setNotice('');try{const schema=await portalApi.schema(id);setFormFields(schema.fields||[]);setFormValues(Object.fromEntries((schema.fields||[]).map(field=>[field.key,''])))}catch{setFormOpen(false);setNotice('هذه الخدمة غير مربوطة بورقة Google Sheets بعد. أضفها من الإدارة أولاً.')}}
@@ -61,7 +61,7 @@ function App(){
  }
  const lookup=async()=>{
   setFound(null);if(!query.trim()||!queryPhone.trim())return
-  try{const result=await portalApi.lookup('livelihood-support',query.trim(),queryPhone.trim());if(result.request)setFound({id:result.request.requestCode,name:'',phone:'',nationalId:'',service:'طلب إعانة معيشية',details:'',date:result.request.createdAt||new Date().toISOString(),status:result.request.status});else setNotice('لم يتم العثور على طلب مطابق لرقم الطلب والهاتف.')}
+  try{let match:any=null;let serviceTitle='';for(const service of services){const result=await portalApi.lookup(service.id,query.trim(),queryPhone.trim());if(result.request){match=result.request;serviceTitle=service.title;break}}if(match)setFound({id:match.requestCode,name:'',phone:'',nationalId:'',service:serviceTitle,details:'',date:match.createdAt||new Date().toISOString(),status:match.status});else setNotice('لم يتم العثور على طلب مطابق لرقم الطلب والهاتف.')}
   catch{setNotice('تعذر الاستعلام من Google Sheets حالياً.')}
  }
  const login=async(e:React.FormEvent)=>{
