@@ -266,7 +266,7 @@ function adminLogin_(p) {
   const cache = CacheService.getScriptCache();
   const attemptKey = "portal_login_attempts_" + Utilities.base64EncodeWebSafe(String(p.username || "").toLowerCase()).slice(0, 80);
   if (cache.get("portal_login_lock_" + attemptKey)) throw new Error("ADMIN_LOGIN_TEMPORARILY_LOCKED");
-  if (String(p.username || "") !== username || String(p.password || "") !== password) {
+  if (String(p.username || "").trim().toLowerCase() !== String(username).trim().toLowerCase() || String(p.password || "").trim() !== String(password).trim()) {
     const attempts = Number(cache.get(attemptKey) || "0") + 1;
     cache.put(attemptKey, String(attempts), 900);
     if (attempts >= 5) {
