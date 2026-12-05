@@ -27,7 +27,7 @@ function App(){
  const [tab,setTab]=useState('home'), [mobileOpen,setMobileOpen]=useState(false)
  const [news,setNews]=useState<NewsItem[]>(()=>readStore('sq_news',initialNews))
  const [sections,setSections]=useState<Section[]>(()=>readStore('sq_sections',initialSections))
- const [services,setServices]=useState<ServiceItem[]>(()=>readStore('sq_services',initialServices))
+ const [services,setServices]=useState<ServiceItem[]>(()=>readStore<any[]>('sq_services',initialServices).map(item=>({...item,icon:initialServices.find(x=>x.id===item.id)?.icon||FileText})))
  const [serviceTitle,setServiceTitle]=useState(''),[serviceDesc,setServiceDesc]=useState('')
  const [requests,setRequests]=useState<RequestItem[]>(()=>readStore('sq_requests',[]))
  const [formService,setFormService]=useState('medical-assistance'),[formOpen,setFormOpen]=useState(false)
