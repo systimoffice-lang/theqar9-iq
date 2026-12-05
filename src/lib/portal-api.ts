@@ -23,6 +23,6 @@ export const portalApi = {
   createCitizen: (adminToken:string,data:{phone:string;fullName:string;motherName?:string;address?:string;occupation?:string;education?:string;code:string;notes?:string}) => call<{ok:boolean;citizen:{phone:string;fullName:string;status:string}}>({action:'createCitizen',adminToken,...data}),
   citizens: (adminToken:string) => call<{ok:boolean;citizens:Array<{phone:string;fullName:string;motherName:string;address:string;occupation:string;education:string;notes:string;status:string}>}>({action:'listCitizens',adminToken}),
   updateCitizen: (adminToken:string,phone:string,data:{password?:string;status?:string}) => call<{ok:boolean}>({action:'updateCitizen',adminToken,phone,...data}),
-  citizenLogin: (phone:string,code:string) => call<{ok:boolean;citizenToken:string;citizen:{phone:string;fullName:string}}>({action:'citizenLogin',phone,code}),
+  citizenLogin: (phone:string,code:string) => call<{ok:boolean;citizenToken:string;citizen:{phone:string;fullName:string;motherName:string;address:string;occupation:string;education:string;notes:string}}>({action:'citizenLogin',phone,code}),
   citizenRequests: (citizenToken:string) => call<{ok:boolean;requests:Array<{requestCode:string;service:string;status:string;createdAt:string}>}>({action:'citizenRequests',citizenToken}),
 }
