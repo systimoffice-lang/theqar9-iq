@@ -87,7 +87,7 @@ function App(){
    setNotice(messages[reason]||('فشل تسجيل الدخول: '+reason))
   }finally{setAdminLoginLoading(false)}
  }
- const loadCitizens=async()=>{try{const result=await portalApi.citizens(adminToken);setCitizens(result.citizens||[])}catch{setNotice('تعذر تحميل حسابات المواطنين من Google Sheets.')}};
+ const loadCitizens=async()=>{try{const result=await portalApi.citizens(adminToken);setCitizens(result.citizens||[])}catch(error){const reason=error instanceof Error?error.message:'UNKNOWN_ERROR';setNotice('تعذر تحميل حسابات المواطنين من Google Sheets: '+reason)}};
  const citizenLogin=async(e:React.FormEvent)=>{e.preventDefault();try{const result=await portalApi.citizenLogin(citizenPhone,citizenPassword);setCitizenToken(result.citizenToken);setCitizenName(result.citizen.fullName);setCitizenDetails(result.citizen);const data=await portalApi.citizenRequests(result.citizenToken);setCitizenRequests(data.requests||[]);setCitizenPassword('');setPage('citizen');setNotice('تم تسجيل الدخول بنجاح.')}catch(error){const reason=error instanceof Error?error.message:'';setNotice(reason==='CITIZEN_LOGIN_TEMPORARILY_LOCKED'?'تم إيقاف المحاولات مؤقتاً، حاول بعد 15 دقيقة.':'رقم الهاتف أو رمز الدخول غير صحيح، أو الحساب موقوف.')}};
  const citizenLogout=()=>{setCitizenToken('');setCitizenName('');setCitizenDetails(null);setCitizenRequests([]);setCitizenPassword('');setPage('home')};
  useEffect(()=>{if(adminUser&&adminTab==='citizens'&&adminToken)void loadCitizens()},[adminUser,adminTab,adminToken]);
