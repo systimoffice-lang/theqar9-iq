@@ -28,7 +28,7 @@ function App(){
  const [requests,setRequests]=useState<RequestItem[]>(()=>readStore('sq_requests',[]))
  const [formService,setFormService]=useState('lover'),[formOpen,setFormOpen]=useState(false)
  const [notice,setNotice]=useState(''),[query,setQuery]=useState(''),[found,setFound]=useState<RequestItem|null>(null)
- const [adminOpen,setAdminOpen]=useState(false),[adminEmail,setAdminEmail]=useState(''),[adminPass,setAdminPass]=useState(''),[adminUser,setAdminUser]=useState(false)
+ const [adminEmail,setAdminEmail]=useState(''),[adminPass,setAdminPass]=useState(''),[adminUser,setAdminUser]=useState(false)
  const [adminTab,setAdminTab]=useState('requests'),[editingNews,setEditingNews]=useState<NewsItem|null>(null)
  const [newsTitle,setNewsTitle]=useState(''),[newsBody,setNewsBody]=useState(''),[newsImage,setNewsImage]=useState(''),[newsTicker,setNewsTicker]=useState(true)
  const [sectionTitle,setSectionTitle]=useState(''),[sectionDesc,setSectionDesc]=useState('')
